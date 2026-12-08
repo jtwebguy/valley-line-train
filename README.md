@@ -1,16 +1,15 @@
-# Valley Line Train
+# Valley Line
 
-A scenic low-poly steam train looping a lake through forested hills and snow-capped mountains, with a river to bridge, built with [Three.js](https://threejs.org/).
+A low-poly railway game in [Three.js](https://threejs.org/). Seven towns, one railway: keep at least five of them alive until day 15.
 
-**Live page:** https://jtwebguy.github.io/valley-line-train/
+**Play:** https://jtwebguy.github.io/valley-line-train/
 
-## Features
-- Steam locomotive with four carriages, puffing smoke
-- Flat-shaded terrain, pine forest, lake, station and drifting clouds
-- Views: Orbit (drag / scroll), Chase, Trackside
-- Time of day: Day, Dusk, Night (glowing windows, headlight, stars)
-- Speed slider
-- **Point-to-point line with a turning loop at each end**, so the train runs out, turns around and comes back
-- **Track builder:** click to place points, drag to move them, Delete to remove, Undo. Track over water or dips becomes a bridge, through tall hills a tunnel with stone portals. Your layout is saved in the browser.
+## How it plays
+- Each town makes one good (grain, coal, timber or fish) and needs another. Towns trade in pairs, so one town's product keeps another alive and vice versa.
+- Lay a point-to-point line through the towns' rings. Each end gets a turning loop, so trains run out and back forever.
+- Trains load goods that a town on the line needs and drop off what each town needs, automatically, as they pass.
+- A town's supply meter drains every day; at empty it is abandoned.
+- Deliveries earn 100 coins. Track costs 4 coins a metre, bridges 12, tunnels 20 (refunded when removed). Extra trains cost 800, up to 4.
+- Track over water or dips becomes a bridge; through tall hills, a tunnel with stone portals.
 
-Single file (`index.html`), no build step. Open it in any modern browser.
+Single file (`index.html`), no build step.
