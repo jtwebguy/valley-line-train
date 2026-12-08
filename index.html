@@ -74,7 +74,7 @@ input[type=range]{accent-color:var(--red);width:100px}
 <div id="toasts" aria-live="polite"></div>
 <div class="panel card" id="panel" hidden>
   <h2>Build track</h2>
-  <p class="hint">Click the ground to add a point after the selected one, or near the line to bend it. Drag points to move them. Each end gets a turning loop. A town is served when the line passes through its ring.</p>
+  <p class="hint">Select an end point, then click the ground to extend the line from it. Click near the line to bend it. Drag points to move them. Each end gets a turning loop. A town is served when the line passes through its ring.</p>
   <div class="legend"><span><i style="background:#ffffff;outline:1px solid #999"></i>Ground 4</span><span><i style="background:#3b8fd9"></i>Bridge 12</span><span><i style="background:#f08a24"></i>Tunnel 20</span></div>
   <p id="bstats"></p>
   <div class="row"><button id="undo">Undo</button><button id="del">Delete point</button><button id="clr">Clear</button></div>
@@ -514,7 +514,7 @@ function commit(prev){
 const clampM=v=>Math.max(-LIM,Math.min(LIM,v));
 function addPoint(x,z){
   const prev=pushUndo();x=clampM(x);z=clampM(z);
-  let at=sel>=0?sel+1:points.length;
+  let at=sel===0&&points.length>1?0:sel>=0?sel+1:points.length;
   if(track){const [d,b]=nearest(x,z);if(b&&d<8)at=track.seg[Math.min(track.nc-1,Math.floor(track.curve.getUtoTmapping(b.i/track.n)*track.nc))];}
   points.splice(at,0,{x:+x.toFixed(1),z:+z.toFixed(1)});sel=at;if(!commit(prev))sel=-1;
 }
