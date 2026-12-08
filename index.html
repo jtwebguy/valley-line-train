@@ -633,6 +633,7 @@ function frame(now){
   if(blend<1){blend=Math.min(1,blend+dt*.8);applyTime(blend);}
   if(view==='chase'&&track&&trains[0]){const lo=trains[0].loco;tmp.copy(lo.position);tmp2.set(-3.5,6,-12);lo.localToWorld(tmp2);camera.position.lerp(tmp2,.08);camera.lookAt(tmp.setY(tmp.y+1.5));}
   else controls.update();
+  if(building)for(const g of handles.children)g.scale.setScalar(Math.min(6,Math.max(1,camera.position.distanceTo(g.position)/70)));
   renderer.render(scene,camera);
   updateLabels();updateHud();
   requestAnimationFrame(frame);
