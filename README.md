@@ -1,0 +1,14 @@
+# Valley Line Train
+
+A scenic low-poly steam train looping a lake through forested hills and snow-capped mountains, built with [Three.js](https://threejs.org/).
+
+**Live page:** https://jtwebguy.github.io/valley-line-train/
+
+## Features
+- Steam locomotive with four carriages, puffing smoke
+- Flat-shaded terrain, pine forest, lake, station and drifting clouds
+- Views: Orbit (drag / scroll), Chase, Trackside
+- Time of day: Day, Dusk, Night (glowing windows, headlight, stars)
+- Speed slider
+
+Single file (`index.html`), no build step. Open it in any modern browser.
