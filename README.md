@@ -5,7 +5,7 @@ A low-poly railway game in [Three.js](https://threejs.org/). Seven towns, one ra
 **Play:** https://jtwebguy.github.io/valley-line-train/
 
 ## How it plays
-- Each town makes one good (grain, coal, timber or fish) and needs another. Towns trade in pairs, so one town's product keeps another alive and vice versa.
+- Each town makes one good (grain, coal, timber or fish) and needs two others. Either need keeps it going, so losing one supplier isn't fatal; getting both within a day makes the town thrive and drain at half speed.
 - Lay a point-to-point line through the towns' rings. Each end gets a turning loop, so trains run out and back forever.
 - Trains load goods that a town on the line needs and drop off what each town needs, automatically, as they pass.
 - A town's supply meter drains every day; at empty it is abandoned.
