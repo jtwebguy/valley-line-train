@@ -51,6 +51,7 @@ input[type=range]{accent-color:var(--red);width:100px}
 .town.crit strong{color:var(--red)}
 .town.dead{opacity:.75}.town.dead strong{text-decoration:line-through;color:#6b6b6b}
 .town.unserved{outline:1px dashed #9a9a9a}
+body.building .town{opacity:.45}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 3px 0 1px;vertical-align:baseline}
 #toasts{position:fixed;top:calc(env(safe-area-inset-top,0px) + 16px);left:50%;transform:translateX(-50%);display:grid;gap:6px;justify-items:center;pointer-events:none;width:min(440px,calc(100% - 32px))}
 .toast{background:rgba(27,36,48,.92);color:#fff;font-size:13.5px;padding:7px 12px;border-radius:9px;transition:opacity .4s}
@@ -524,24 +525,25 @@ $('#undo').onclick=()=>{if(!undoStack.length)return;const cur=JSON.stringify(poi
 $('#clr').onclick=()=>{const prev=pushUndo();points=[];sel=-1;commit(prev);};
 
 let building=false,view='orbit';
-const setBuild=on=>{building=on;$('#buildBtn').setAttribute('aria-pressed',on);$('#buildBtn').textContent=on?'Done building':'Build track';$('#panel').hidden=!on;handles.visible=line.visible=on;towns.forEach(t=>t.ring.visible=on);
+const setBuild=on=>{building=on;$('#buildBtn').setAttribute('aria-pressed',on);$('#buildBtn').textContent=on?'Done building':'Build track';$('#panel').hidden=!on;document.body.classList.toggle('building',on);handles.visible=line.visible=on;towns.forEach(t=>t.ring.visible=on);
   if(on){if(view!=='orbit')setView('orbit');}else canvas.style.cursor='';};
 $('#buildBtn').onclick=()=>setBuild(!building);
 
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
 const setRay=e=>{const r=canvas.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);};
 const groundHit=()=>{const h=ray.intersectObject(ground)[0];return h?h.point:null;};
+const pickHandle=e=>{const r=canvas.getBoundingClientRect();let best=-1,bd=26;heads.forEach((h,i)=>{h.getWorldPosition(vp);vp.project(camera);if(vp.z>1)return;const d=Math.hypot((vp.x+1)/2*r.width+r.left-e.clientX,(1-vp.y)/2*r.height+r.top-e.clientY);if(d<bd){bd=d;best=i;}});return best;};
 let drag=-1,dragPrev=null,down=null;
 canvas.addEventListener('pointerdown',e=>{
   if(!building||e.button>0)return;
-  setRay(e);const hh=ray.intersectObjects(heads)[0];
-  if(hh){drag=hh.object.userData.i;sel=drag;dragPrev=pushUndo();controls.enabled=false;try{canvas.setPointerCapture(e.pointerId);}catch(_){}drawHandles();updateStats();return;}
+  setRay(e);const hi=pickHandle(e);
+  if(hi>=0){drag=hi;sel=drag;dragPrev=pushUndo();controls.enabled=false;try{canvas.setPointerCapture(e.pointerId);}catch(_){}drawHandles();updateStats();return;}
   down={x:e.clientX,y:e.clientY,t:performance.now()};
 },true);
 canvas.addEventListener('pointermove',e=>{
   if(!building)return;setRay(e);
   if(drag>=0){const p=groundHit();if(p){points[drag]={x:+clampM(p.x).toFixed(1),z:+clampM(p.z).toFixed(1)};moveHandle(drag);updatePreview(true);}return;}
-  canvas.style.cursor=ray.intersectObjects(heads).length?'grab':'crosshair';
+  canvas.style.cursor=pickHandle(e)>=0?'grab':'crosshair';
 });
 canvas.addEventListener('pointerup',e=>{
   if(!building)return;
