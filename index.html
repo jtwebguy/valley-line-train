@@ -160,7 +160,7 @@ function rebuildTerrain(){
 
 // ---------- track meshes ----------
 const trackGroup=new THREE.Group();scene.add(trackGroup);
-const G={sleeper:new THREE.BoxGeometry(1.5,.14,.32),deck:new THREE.BoxGeometry(2.9,.22,1.06),girder:new THREE.BoxGeometry(.25,.55,1.06),hand:new THREE.BoxGeometry(.08,.08,1.06),post:new THREE.BoxGeometry(.1,.7,.1),pier:new THREE.BoxGeometry(2.3,1,.8),wing:new THREE.BoxGeometry(3,4.8,1.3),lintel:new THREE.BoxGeometry(3.5,1.5,1.3),wall:new THREE.BoxGeometry(.25,3.4,9),roofIn:new THREE.BoxGeometry(3.8,.25,9),key:new THREE.BoxGeometry(.7,.7,1.4)};
+const G={sleeper:new THREE.BoxGeometry(1.5,.14,.32),deck:new THREE.BoxGeometry(2.9,.22,1.06),girder:new THREE.BoxGeometry(.25,.55,1.06),hand:new THREE.BoxGeometry(.08,.08,1.06),post:new THREE.BoxGeometry(.1,.7,.1),pier:new THREE.BoxGeometry(2.3,1,.8),wing:new THREE.BoxGeometry(3,4.8,1.3),lintel:new THREE.BoxGeometry(3.5,1.5,1.3),wall:new THREE.BoxGeometry(.25,3.4,4),roofIn:new THREE.BoxGeometry(3.8,.25,4),key:new THREE.BoxGeometry(.7,.7,1.4)};
 const M={sleeper:flat('#5b4330'),rail:new THREE.MeshLambertMaterial({color:'#9aa0a6'}),deck:flat('#7a5536'),steel:flat('#4a4f57'),stone:flat('#9a9184'),portal:flat('#8d877c'),dark:new THREE.MeshBasicMaterial({color:'#0c0a09'})};
 const inst=(geo,mat,list,fn)=>{if(!list.length)return;const m=new THREE.InstancedMesh(geo,mat,list.length);list.forEach((s,i)=>{fn(s,i);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);});m.castShadow=m.receiveShadow=true;trackGroup.add(m);};
 const place=(s,side,y,sx=1,sy=1,sz=1)=>{dummy.position.set(s.x+s.nx*side,y,s.z+s.nz*side);dummy.rotation.set(0,Math.atan2(s.tx,s.tz),0);dummy.scale.set(sx,sy,sz);};
@@ -193,7 +193,7 @@ function buildTrackMeshes(){
     const g=new THREE.Group();
     const add=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;g.add(m);};
     add(G.wing,M.portal,-3.3,2.4,0);add(G.wing,M.portal,3.3,2.4,0);add(G.lintel,M.portal,0,4.05,0);add(G.key,M.stone,0,3.55,-.1);
-    add(G.wall,M.dark,-1.9,1.7,5);add(G.wall,M.dark,1.9,1.7,5);add(G.roofIn,M.dark,0,3.4,5);
+    add(G.wall,M.dark,-1.9,1.7,2.4);add(G.wall,M.dark,1.9,1.7,2.4);add(G.roofIn,M.dark,0,3.4,2.4);
     g.position.set(s.x,s.y,s.z);g.rotation.y=Math.atan2(s.tx*dir,s.tz*dir);
     trackGroup.add(g);portals.push(g.position);
   }
