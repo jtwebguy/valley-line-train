@@ -123,12 +123,15 @@ function computeTrack(){
   let y=S.map(s=>Math.min(4.5,Math.max(1.6,s.h)));
   const R=Math.max(3,Math.min(14,n/8|0));
   for(let k=0;k<3;k++){const o=[];for(let i=0;i<n;i++){let a=0;for(let j=-R;j<=R;j++)a+=y[(i+j+n)%n];o.push(a/(2*R+1));}y=o;}
-  S.forEach((s,i)=>{s.y=y[i];s.cls=(s.h<.6||s.y-s.h>1.1)?'b':(s.h-s.y>3.2?'t':'g');});
-  const c=i=>S[(i+n)%n].cls;
-  for(let pass=0;pass<3;pass++)for(let i=0;i<n;i++){
-    if(c(i)!==c(i-1)&&c(i)!==c(i+1))S[i].cls=c(i-1);
-    else if(c(i)!==c(i-1)&&c(i+1)===c(i)&&c(i+2)!==c(i)){S[i].cls=c(i-1);S[(i+1)%n].cls=c(i-1);}
-  }
+  S.forEach((s,i)=>{s.y=y[i];s.cls=(s.h<.6||s.y-s.h>1.4)?'b':(s.h-s.y>3.2?'t':'g');});
+  // tidy: short dry bridges become embankments, short tunnels become cuttings, short gaps between like spans are joined
+  const tidy=(test)=>{const st=S.findIndex((s,i)=>s.cls!==S[(i-1+n)%n].cls);if(st<0)return;
+    for(let k=0,i=st;k<n;){const cls=S[i].cls;let len=0;while(len<n&&S[(i+len)%n].cls===cls)len++;
+      const run=[];for(let j=0;j<len;j++)run.push(S[(i+j)%n]);
+      const nb=S[(i+len)%n].cls,pv=S[(i-1+n)%n].cls,to=test(cls,len,run,pv,nb);if(to)run.forEach(s=>s.cls=to);
+      i=(i+len)%n;k+=len;}};
+  tidy((cls,len,run)=>cls==='b'&&len<6&&!run.some(s=>s.h<.6)?'g':cls==='t'&&len<5?'g':null);
+  tidy((cls,len,run,pv,nb)=>cls==='g'&&len<4&&pv===nb&&pv!=='g'?pv:null);
   return {curve,L,n,S};
 }
 const nearest=(x,z)=>{let m=1e9,b=null;for(const s of track.S){const d=(s.x-x)**2+(s.z-z)**2;if(d<m){m=d;b=s;}}return [Math.sqrt(m),b];};
