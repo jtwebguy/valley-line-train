@@ -405,11 +405,11 @@ $('#load').hidden=true;
 
 let u=0,last=performance.now();const tmp=new V3(),tmp2=new V3(),smokePos=new V3();
 function frame(now){
-  const dt=Math.min(.05,(now-last)/1000);last=now;
+  const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
   const run=track&&track.L>=MIN_LEN;
   const speed=+spd.value*7;
   if(run){
-    const L=track.L;u=(u+speed*dt/L)%1;
+    const L=track.L;u=((u+speed*dt/L)%1+1)%1;
     cars.forEach((c,i)=>{const t=((u-gaps[i]/L)%1+1)%1;posAt(t,c.position);posAt((t+1.2/L)%1,tmp);c.lookAt(tmp);});
     const inTunnel=track.S[Math.floor(u*track.n)%track.n].cls==='t';
     puffT+=dt*(.6+speed*.6);
