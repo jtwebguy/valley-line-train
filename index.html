@@ -48,7 +48,7 @@ input[type=range]{accent-color:#b8322a;width:110px}
 <div class="name card"><h1>Valley Line</h1><p>Drag to look around, scroll to zoom</p></div>
 <div class="panel card" id="panel" hidden>
   <h2>Build track</h2>
-  <p class="hint">Click the ground to add a point after the selected one, or click near the line to bend it. Drag a point to move it. Track crossing water or dips becomes a bridge; through tall hills, a tunnel.</p>
+  <p class="hint">Click the ground to add a point after the selected one, or click near the line to bend it. Drag a point to move it. Each end gets a turning loop so the train comes back. Track over water or dips becomes a bridge; through tall hills, a tunnel.</p>
   <div class="legend"><span><i style="background:#ffffff;outline:1px solid #999"></i>Ground</span><span><i style="background:#3b8fd9"></i>Bridge</span><span><i style="background:#f08a24"></i>Tunnel</span></div>
   <p id="stats"></p>
   <div class="row"><button id="undo">Undo</button><button id="del">Delete point</button><button id="clr">Clear</button><button id="rst">Reset</button></div>
@@ -108,15 +108,31 @@ const water=new THREE.Mesh(new THREE.PlaneGeometry(SIZE,SIZE),new THREE.MeshPhon
 water.rotation.x=-Math.PI/2;water.position.y=.35;scene.add(water);
 
 // ---------- track model ----------
-const DEFAULT=[];for(let i=0;i<12;i++){const a=i/12*Math.PI*2;const r=1+.12*Math.sin(a*3)+.06*Math.cos(a*5);DEFAULT.push({x:+(Math.cos(a)*36*r).toFixed(1),z:+(Math.sin(a)*24*r).toFixed(1)});}
-const KEY='valley-line-track-v1';
+const DEFAULT=[{x:-30,z:-16},{x:-12,z:-26},{x:4,z:-27},{x:20,z:-22},{x:32,z:-6},{x:36,z:10},{x:26,z:22},{x:10,z:26}];
+const KEY='valley-line-track-v2';
 let points=DEFAULT.map(p=>({...p}));
 try{const s=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(s)&&s.length<=80&&s.every(p=>isFinite(p.x)&&isFinite(p.z)))points=s.map(p=>({x:+p.x,z:+p.z}));}catch(e){}
 let track=null,sel=-1;const undoStack=[];
 
+const LOOP_R=9;
+function routeCtrl(pts){
+  const P=pts.map(p=>new V3(p.x,0,p.z)),n=P.length;
+  const out=(a,b)=>{const d=new V3().subVectors(a,b);d.y=0;if(d.lengthSq()<1e-4)d.set(1,0,0);return d.normalize();};
+  const loop=(end,d)=>{const nr=new V3(-d.z,0,d.x),cc=end.clone().addScaledVector(d,LOOP_R+6),o=[];
+    o.push(end.clone().addScaledVector(d,4).addScaledVector(nr,1.3));
+    for(let k=0;k<=9;k++){const a=Math.PI-.7-k*(2*Math.PI-1.4)/9;o.push(cc.clone().addScaledVector(d,LOOP_R*Math.cos(a)).addScaledVector(nr,LOOP_R*Math.sin(a)));}
+    o.push(end.clone().addScaledVector(d,4).addScaledVector(nr,-1.3));return o;};
+  const ctrl=[],seg=[];
+  P.forEach((p,i)=>{ctrl.push(p);seg.push(i+1);});
+  loop(P[n-1],out(P[n-1],P[n-2])).forEach(p=>{ctrl.push(p);seg.push(n);});
+  for(let i=n-1;i>=0;i--){ctrl.push(P[i].clone());seg.push(i);}
+  loop(P[0],out(P[0],P[1])).forEach(p=>{ctrl.push(p);seg.push(0);});
+  return {ctrl,seg};
+}
 function computeTrack(){
-  if(points.length<3)return null;
-  const curve=new THREE.CatmullRomCurve3(points.map(p=>new V3(p.x,0,p.z)),true,'centripetal');
+  if(points.length<2)return null;
+  const {ctrl,seg}=routeCtrl(points);
+  const curve=new THREE.CatmullRomCurve3(ctrl,true,'centripetal');
   const L=curve.getLength();const n=Math.max(24,Math.round(L));
   const S=[];
   for(let i=0;i<n;i++){const u=i/n,p=curve.getPointAt(u),t=curve.getTangentAt(u);t.y=0;t.normalize();S.push({x:p.x,z:p.z,tx:t.x,tz:t.z,nx:-t.z,nz:t.x,h:height(p.x,p.z)});}
@@ -132,7 +148,10 @@ function computeTrack(){
       i=(i+len)%n;k+=len;}};
   tidy((cls,len,run)=>cls==='b'&&len<6&&!run.some(s=>s.h<.6)?'g':cls==='t'&&len<5?'g':null);
   tidy((cls,len,run,pv,nb)=>cls==='g'&&len<4&&pv===nb&&pv!=='g'?pv:null);
-  return {curve,L,n,S};
+  for(let i=0;i<n;i++){const a=S[i];a.dup=null;
+    for(let j=0;j<i-4;j++){const b=S[j];if(b.dup)continue;if((b.x-a.x)**2+(b.z-a.z)**2<.36&&Math.abs(a.tx*b.tx+a.tz*b.tz)>.9){a.dup=b;break;}}
+    if(a.dup){a.y=a.dup.y;a.cls=a.dup.cls;}}
+  return {curve,L,n,S,seg,nc:ctrl.length};
 }
 const nearest=(x,z)=>{let m=1e9,b=null;for(const s of track.S){const d=(s.x-x)**2+(s.z-z)**2;if(d<m){m=d;b=s;}}return [Math.sqrt(m),b];};
 
@@ -170,22 +189,27 @@ function buildTrackMeshes(){
   portals=[];
   if(!track)return;
   const {S,n}=track;
-  inst(G.sleeper,M.sleeper,S,s=>place(s,0,s.y+.07));
-  for(const side of[-.5,.5]){
-    const pts=S.map(s=>new V3(s.x+s.nx*side,s.y+.2,s.z+s.nz*side));
-    const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,true),n*2,.06,4,true),M.rail);m.userData.own=true;m.castShadow=true;trackGroup.add(m);
-  }
-  const B=S.filter(s=>s.cls==='b');
+  const U=S.filter(s=>!s.dup);
+  inst(G.sleeper,M.sleeper,U,s=>place(s,0,s.y+.07));
+  const st=Math.max(0,S.findIndex((s,i)=>!s.dup&&S[(i-1+n)%n].dup)),runsU=[];
+  for(let k=0,i=st;k<n;){if(S[i].dup){i=(i+1)%n;k++;continue;}const r=[];while(k<n&&!S[i].dup){r.push(S[i]);i=(i+1)%n;k++;}runsU.push(r);}
+  for(const r of runsU){if(r.length<2)continue;const nxt=S[(S.indexOf(r[r.length-1])+1)%n];if(nxt.dup)r.push(nxt.dup);
+    for(const side of[-.5,.5]){
+      const pts=r.map(s=>new V3(s.x+s.nx*side,s.y+.2,s.z+s.nz*side));
+      const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,false),r.length*2,.06,4,false),M.rail);m.userData.own=true;m.castShadow=true;trackGroup.add(m);
+    }}
+  const B=U.filter(s=>s.cls==='b');
   inst(G.deck,M.deck,B,s=>place(s,0,s.y-.06));
   for(const side of[-1.35,1.35]){
     inst(G.girder,M.steel,B,s=>place(s,side,s.y-.35));
     inst(G.hand,M.steel,B,s=>place(s,side,s.y+.62));
     inst(G.post,M.steel,B.filter((s,i)=>i%2===0),s=>place(s,side,s.y+.3));
   }
-  const piers=S.filter((s,i)=>s.cls==='b'&&i%5===0).map(s=>({s,bot:Math.min(s.h,.35)-.6,top:s.y-.6})).filter(p=>p.top-p.bot>.3);
+  const piers=U.filter((s,i)=>s.cls==='b'&&i%5===0).map(s=>({s,bot:Math.min(s.h,.35)-.6,top:s.y-.6})).filter(p=>p.top-p.bot>.3);
   inst(G.pier,M.stone,piers,p=>place(p.s,0,(p.top+p.bot)/2,1,p.top-p.bot,1));
   // tunnel portals: local +z points into the tunnel
   for(let i=0;i<n;i++){
+    if(S[i].dup||S[(i-1+n)%n].dup)continue;
     const c=S[i].cls,p=S[(i-1+n)%n].cls;
     let s=null,dir=1;
     if(c==='t'&&p!=='t')s=S[(i-1+n)%n];else if(c!=='t'&&p==='t'){s=S[i];dir=-1;}
@@ -199,7 +223,7 @@ function buildTrackMeshes(){
   }
   // station on the first straight stretch of open ground
   station.visible=false;
-  for(let i=0;i<n;i+=3){let ok=true;for(let k=-5;k<=5;k++)if(S[(i+k+n)%n].cls!=='g'){ok=false;break;}
+  for(let i=0;i<n;i+=3){let ok=true;for(let k=-5;k<=5;k++){const q=S[(i+k+n)%n];if(q.cls!=='g'||q.dup){ok=false;break;}}
     if(ok){const s=S[i];station.position.set(s.x+s.nx*2.7,s.y,s.z+s.nz*2.7);station.rotation.y=Math.atan2(s.tx,s.tz)+Math.PI/2;station.visible=true;break;}}
   const k=S.findIndex((s,i)=>i>=n/4&&s.cls==='g'),s=S[k<0?0:k];
   sideCam.set(s.x-s.nx*11,s.y+4,s.z-s.nz*11);
@@ -325,19 +349,18 @@ line.renderOrder=10;line.visible=false;scene.add(line);
 const CLS={g:C('#ffffff'),b:C('#3b8fd9'),t:C('#f08a24')};
 function updatePreview(live){
   const P=[],Co=[];
-  if(points.length>=3){
-    if(live){const cv=new THREE.CatmullRomCurve3(points.map(p=>new V3(p.x,0,p.z)),true,'centripetal');cv.getSpacedPoints(300).forEach(p=>{P.push(p.x,handleY(p)+.4,p.z);Co.push(1,1,1);});}
+  if(points.length>=2){
+    if(live){const cv=new THREE.CatmullRomCurve3(routeCtrl(points).ctrl,true,'centripetal');cv.getSpacedPoints(600).forEach(p=>{P.push(p.x,handleY(p)+.4,p.z);Co.push(1,1,1);});}
     else if(track){[...track.S,track.S[0]].forEach(s=>{P.push(s.x,s.y+.5,s.z);const c=CLS[s.cls];Co.push(c.r,c.g,c.b);});}
   }else points.forEach(p=>{P.push(p.x,handleY(p)+.4,p.z);Co.push(1,1,1);});
   lineGeo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));lineGeo.setAttribute('color',new THREE.Float32BufferAttribute(Co,3));lineGeo.computeBoundingSphere();
 }
-const runs=cls=>{if(!track)return 0;const S=track.S,n=track.n;let r=0;for(let i=0;i<n;i++)if(S[i].cls===cls&&S[(i-1+n)%n].cls!==cls)r++;if(r===0&&S.every(s=>s.cls===cls))r=1;return r;};
+const runs=cls=>{if(!track)return 0;const U=track.S.filter(s=>!s.dup);let r=0;U.forEach((s,i)=>{if(s.cls===cls&&(i===0||U[i-1].cls!==cls))r++;});return r;};
 const plural=(k,w)=>`${k} ${w}${k===1?'':'s'}`;
 function updateStats(){
   const st=$('#stats');
-  if(points.length<3)st.textContent=`${plural(points.length,'point')} placed. Add at least 3 to make a loop.`;
-  else if(track.L<MIN_LEN)st.textContent=`Loop is ${Math.round(track.L)} m, too short for the train. Spread the points out.`;
-  else st.textContent=`${Math.round(track.L)} m of track · ${plural(runs('b'),'bridge')} · ${plural(runs('t'),'tunnel')}`;
+  if(points.length<2)st.textContent=`${plural(points.length,'point')} placed. Add at least 2 to lay a line.`;
+  else st.textContent=`${Math.round(track.S.filter(s=>!s.dup).length*track.L/track.n)} m of track · ${plural(runs('b'),'bridge')} · ${plural(runs('t'),'tunnel')}`;
   $('#undo').disabled=!undoStack.length;$('#del').disabled=sel<0;$('#clr').disabled=!points.length;
 }
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(points));}catch(e){}};
@@ -351,7 +374,7 @@ const clampM=v=>Math.max(-LIM,Math.min(LIM,v));
 function addPoint(x,z){
   pushUndo();x=clampM(x);z=clampM(z);
   let at=sel>=0?sel+1:points.length;
-  if(track){const [d]=nearest(x,z);if(d<6){let m=1e9,bi=0;track.S.forEach((s,i)=>{const e=(s.x-x)**2+(s.z-z)**2;if(e<m){m=e;bi=i;}});at=Math.floor(track.curve.getUtoTmapping(bi/track.n)*points.length)+1;}}
+  if(track){const [d]=nearest(x,z);if(d<6){let m=1e9,bi=0;track.S.forEach((s,i)=>{const e=(s.x-x)**2+(s.z-z)**2;if(e<m){m=e;bi=i;}});at=track.seg[Math.min(track.nc-1,Math.floor(track.curve.getUtoTmapping(bi/track.n)*track.nc))];}}
   points.splice(at,0,{x:+x.toFixed(1),z:+z.toFixed(1)});sel=at;commit();
 }
 const delPoint=()=>{if(sel<0)return;pushUndo();points.splice(sel,1);sel=Math.min(sel,points.length-1);commit();};
