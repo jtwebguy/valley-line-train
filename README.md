@@ -5,6 +5,7 @@ A low-poly railway game in [Three.js](https://threejs.org/). Seven towns, one ra
 **Play:** https://jtwebguy.github.io/valley-line-train/
 
 ## How it plays
+- **Two maps:** the green **Valley**, and the **Desert** (sand dunes, red mesas to tunnel through, a canyon river and palm oases, adobe towns trading water, copper, dates and salt). Open the desert directly with `#desert` on the URL.
 - **Three difficulty modes**, picked on the start screen:
 
   | | Easy | Medium | Hard |
