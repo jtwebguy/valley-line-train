@@ -84,7 +84,7 @@ body.building .town{opacity:.45}
 <div class="bar card">
   <button id="play" class="primary">Start</button>
   <button id="buildBtn" class="primary" aria-pressed="false">Build track</button>
-  <button id="buyTrain">Add train · 800</button>
+  <button id="buyTrain">Add train · 1,600</button>
   <div class="grp" id="cams"><span>View</span><button data-v="orbit" aria-pressed="true">Orbit</button><button data-v="chase">Chase</button></div>
   <div class="grp" id="times"><span>Light</span><button data-t="day" aria-pressed="true">Day</button><button data-t="dusk">Dusk</button><button data-t="night">Night</button></div>
   <div class="grp"><label for="spd"><span>Speed</span></label><input id="spd" type="range" min="0.5" max="2" step="0.05" value="1"></div>
@@ -98,7 +98,7 @@ body.building .town{opacity:.45}
       <li>A town's meter drains every day. Deliver either of its needs to refill it. A thriving town, one that got both needs in the last day, drains at half speed. At empty, the town is abandoned.</li>
       <li>Keep <b>at least 5 towns</b> alive until <b>day 15</b> to win.</li>
       <li>Each delivery earns 100 coins. Track costs 4 coins a metre, bridges 12, tunnels 20. Moving or removing track refunds it.</li>
-      <li>More trains carry more cargo: 800 coins each, up to 4.</li>
+      <li>More trains carry more cargo: 1,600 coins each, up to 4.</li>
     </ul>
     <div class="row"><button class="primary" id="goStart">Start</button><button id="goPlan">Plan first (paused)</button></div>
   </div>
@@ -170,7 +170,7 @@ const water=new THREE.Mesh(new THREE.PlaneGeometry(SIZE,SIZE),new THREE.MeshPhon
 water.rotation.x=-Math.PI/2;water.position.y=.35;scene.add(water);
 
 // ---------- game state ----------
-const DAY=45,WIN_DAY=15,KEEP=5,TRAIN_COST=800;
+const DAY=45,WIN_DAY=15,KEEP=5,TRAIN_COST=1600;
 let money=3000,paid=0,clock=0,running=false,over=false,delivered=0;
 
 // ---------- track model ----------
@@ -462,7 +462,7 @@ function updateHud(){
   $('#hCoins').innerHTML=`<b>${fmt(money)}</b> coins`;
   $('#hTowns').innerHTML=`<b>${alive}</b> of 7 towns`;$('#hTowns').className=alive<=KEEP?'low':'';
   $('#buyTrain').disabled=trains.length>=4||!track;
-  $('#buyTrain').textContent=trains.length>=4?'4 trains (max)':`Add train · ${TRAIN_COST}`;
+  $('#buyTrain').textContent=trains.length>=4?'4 trains (max)':`Add train · ${fmt(TRAIN_COST)}`;
 }
 
 // ---------- editor ----------
@@ -578,11 +578,11 @@ $('#again').onclick=()=>location.reload();
 $('#look').onclick=()=>{$('#end').hidden=true;};
 $('#buyTrain').onclick=()=>{
   if(!track||trains.length>=4)return;
-  if(money<TRAIN_COST){toast(`A train costs ${TRAIN_COST} coins. You have ${fmt(money)}.`,'warn');return;}
+  if(money<TRAIN_COST){toast(`A train costs ${fmt(TRAIN_COST)} coins. You have ${fmt(money)}.`,'warn');return;}
   money-=TRAIN_COST;const tr=makeTrain(trains.length);
   const us=trains.map(t=>t.u).sort((a,b)=>a-b);let best=0,at=0;
   us.forEach((u,i)=>{const nx=i+1<us.length?us[i+1]:us[0]+1,gap=nx-u;if(gap>best){best=gap;at=u+gap/2;}});
-  tr.u=at%1;trains.push(tr);applyTime(1);hudCache='';toast(`New train on the line: −${TRAIN_COST} coins`);
+  tr.u=at%1;trains.push(tr);applyTime(1);hudCache='';toast(`New train on the line: −${fmt(TRAIN_COST)} coins`);
 };
 function exchange(tr,t){
   if(!t.alive)return;
