@@ -634,7 +634,7 @@ const signPost=new THREE.CylinderGeometry(.08,.08,2.2,5),signFace=new THREE.Cyli
 const signM=flat('#f0a020'),signSev=flat('#c83a2a'),postM=flat('#3a3a40');
 const nearTownName=(x,z)=>{let b=null,m=1e9;for(const t of towns){const d=(t.x-x)**2+(t.z-z)**2;if(d<m){m=d;b=t;}}return b.name;};
 const TRACK_KIND={g:'Worn rails',b:'Damaged bridge',t:'Tunnel rockfall'};
-const faultCost=f=>(f.kind==='train'?200:f.cls==='g'?150:300)*(f.stage?2:1);
+const faultCost=f=>(f.kind==='train'?100:f.cls==='g'?75:150)*(f.stage?2:1);
 const faultTitle=f=>f.kind==='train'?(f.stage?`Train ${f.tr.k+1} broken down`:`Train ${f.tr.k+1}: engine fault`):(f.stage?'Line closed':TRACK_KIND[f.cls]);
 const faultSub=f=>f.kind==='train'?(f.stage?'Stopped on the line':'Running at half speed'):(f.stage?`${TRACK_KIND[f.cls]} near ${f.town}`:`Trains slow down · near ${f.town}`);
 function mkPopup(f){
