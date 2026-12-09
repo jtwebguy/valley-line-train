@@ -59,6 +59,11 @@ input[type=range]{accent-color:var(--red);width:100px}
 .fix button{height:30px;margin-top:4px;font-size:13px;padding:0 10px;background:#1b2430;border-color:#1b2430;color:#fff}
 .fix button:hover{background:#2c3a4d}
 .stats .up{color:#4a5563;font-weight:400}
+.diffbox{margin:0 0 14px;padding:10px 12px;border:1px solid #e4ded2;border-radius:9px}
+.diffbox .dl{font-weight:700;font-size:14px}
+.seg{display:flex;gap:6px;margin:6px 0 6px}
+.seg button{flex:1 1 0}
+#diffNote{font-size:13.5px;color:#4a5563;margin:0}
 .town .nd[data-on=true]{text-decoration-color:#3a9a4f;text-decoration-thickness:2px}
 body.building .town{opacity:.45}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 3px 0 1px;vertical-align:baseline}
@@ -85,7 +90,7 @@ body.building .town{opacity:.45}
 <div class="panel card" id="panel" hidden>
   <h2>Build track</h2>
   <p class="hint">Click the ground to extend the line from its nearer end. Click near the line to bend it. Drag points to move them. Each end gets a turning loop. A town is served when the line passes through its ring.</p>
-  <div class="legend"><span><i style="background:#ffffff;outline:1px solid #999"></i>Ground 4</span><span><i style="background:#3b8fd9"></i>Bridge 12</span><span><i style="background:#f08a24"></i>Tunnel 20</span></div>
+  <div class="legend" id="legend"></div>
   <p id="bstats"></p>
   <div class="row"><button id="undo">Undo</button><button id="del">Delete point</button><button id="clr">Clear</button></div>
 </div>
@@ -102,13 +107,10 @@ body.building .town{opacity:.45}
     <h2>Keep the valley alive</h2>
     <p>Seven towns, one railway. Each town makes one good and needs two others. Either one keeps it going; both within a day make it thrive. Lay track through their rings and your trains carry goods between them on their own.</p>
     <div class="pairs" id="pairs"></div>
-    <ul>
-      <li>A town's meter drains every day. Deliver either of its needs to refill it. A thriving town, one that got both needs in the last day, drains at half speed. At empty, the town is abandoned.</li>
-      <li>Keep <b>at least 5 towns</b> alive until <b>day 15</b> to win.</li>
-      <li>Each delivery earns 100 coins. Track costs 4 coins a metre, bridges 12, tunnels 20. Moving or removing track refunds it.</li>
-      <li>More trains carry more cargo: 1,600 coins each, up to 4.</li>
-      <li>Upkeep is charged each morning: 60 coins per train plus a share of what your track cost. Trains and rails also wear out. A <b>Repair</b> popup appears over them; leave it and a train breaks down, or a stretch of line closes.</li>
-    </ul>
+    <div class="diffbox"><span class="dl">Difficulty</span>
+      <div class="seg" id="diff"><button type="button" data-d="easy">Easy</button><button type="button" data-d="medium">Medium</button><button type="button" data-d="hard">Hard</button></div>
+      <p id="diffNote"></p></div>
+    <ul id="rules"></ul>
     <div class="row"><button class="primary" id="goStart">Start</button><button id="goPlan">Plan first (paused)</button></div>
   </div>
 </div>
@@ -179,7 +181,13 @@ const water=new THREE.Mesh(new THREE.PlaneGeometry(SIZE,SIZE),new THREE.MeshPhon
 water.rotation.x=-Math.PI/2;water.position.y=.35;scene.add(water);
 
 // ---------- game state ----------
-const DAY=45,WIN_DAY=15,KEEP=5,TRAIN_COST=1600;
+const DAY=45,WIN_DAY=15,KEEP=5;
+const DIFFS={
+  easy:{name:'Easy',start:4000,g:3,b:8,t:12,train:1000,upTrain:30,upDiv:80,rTrain:50,rRail:40,rBig:75,faults:.6,days:6.5,note:'Cheaper track, trains, repairs and upkeep. Fewer breakdowns, towns last longer, and you start with more coins.'},
+  medium:{name:'Medium',start:3000,g:4,b:12,t:20,train:1600,upTrain:60,upDiv:40,rTrain:100,rRail:75,rBig:150,faults:1,days:5,note:'The standard game.'},
+  hard:{name:'Hard',start:2500,g:5,b:16,t:28,train:2200,upTrain:90,upDiv:27,rTrain:150,rRail:110,rBig:225,faults:1.5,days:4,note:'Pricier track, trains, repairs and upkeep. More breakdowns, towns run dry faster, and you start with fewer coins.'}
+};
+let D=DIFFS.medium,diffKey='medium',TRAIN_COST=D.train;
 let money=3000,paid=0,clock=0,running=false,over=false,delivered=0;
 
 // ---------- track model ----------
@@ -235,7 +243,7 @@ const nearestIn=(tr,x,z)=>{let m=1e9,b=null;if(!tr)return [1e9,null];const cx=Ma
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const a=tr.grid.get((cx+i)+','+(cz+j));if(a)for(const s of a){const d=(s.x-x)**2+(s.z-z)**2;if(d<m){m=d;b=s;}}}
   return [Math.sqrt(m),b];};
 const nearest=(x,z)=>nearestIn(track,x,z);
-const trackCost=t=>{if(!t)return 0;let c=0;for(const s of t.S)if(!s.dup)c+=s.cls==='b'?12:s.cls==='t'?20:4;return Math.round(c*t.L/t.n);};
+const trackCost=t=>{if(!t)return 0;let c=0;for(const s of t.S)if(!s.dup)c+=s.cls==='b'?D.b:s.cls==='t'?D.t:D.g;return Math.round(c*t.L/t.n);};
 const trackLen=t=>t?Math.round(t.S.filter(s=>!s.dup).length*t.L/t.n):0;
 
 function rebuildTerrain(){
@@ -395,7 +403,7 @@ function makeTrain(k){
     addWheels(w,[-.9,.9]);cars.push(w);
   }
   cars.forEach(c=>scene.add(c));
-  return {k,cars,loco,lamp,cargo:[null,null,null,null],cargoM,u:0,last:-1,puffT:0,wear:0,wearMax:DAY*(2.6+rnd()*2.8),fault:null};
+  return {k,cars,loco,lamp,cargo:[null,null,null,null],cargoM,u:0,last:-1,puffT:0,wear:0,wearMax:DAY*(2.6+rnd()*2.8)/D.faults,fault:null};
 }
 const setCargo=tr=>tr.cargo.forEach((g,i)=>{tr.cargoM[i].visible=!!g;if(g)tr.cargoM[i].material=goodMat[g];});
 const posAt=(u,out)=>{const p=track.curve.getPointAt(u),f=u*track.n,i=Math.floor(f)%track.n,j=(i+1)%track.n,k=f-Math.floor(f);return out.set(p.x,track.S[i].y+(track.S[j].y-track.S[i].y)*k+.05,p.z);};
@@ -466,8 +474,8 @@ function updateLabels(){
 let hudCache='';
 function updateHud(){
   const alive=towns.filter(t=>t.alive).length,day=Math.min(WIN_DAY,Math.floor(clock/DAY)+1);
-  const key=day+'|'+Math.round(money)+'|'+alive+'|'+trains.length+'|'+!!track+'|'+upkeep();if(key===hudCache)return;hudCache=key;
-  $('#hDay').innerHTML=`Day <b>${day}</b> of ${WIN_DAY}`;
+  const key=diffKey+'|'+day+'|'+Math.round(money)+'|'+alive+'|'+trains.length+'|'+!!track+'|'+upkeep();if(key===hudCache)return;hudCache=key;
+  $('#hDay').innerHTML=`Day <b>${day}</b> of ${WIN_DAY} · ${D.name}`;
   $('#hCoins').innerHTML=`<b${money<0?' style="color:#b8322a"':''}>${fmt(money)}</b> coins <span class="up">−${fmt(upkeep())}/day</span>`;
   $('#hTowns').innerHTML=`<b>${alive}</b> of 7 towns`;$('#hTowns').className=alive<=KEEP?'low':'';
   $('#buyTrain').disabled=trains.length>=4||!track;
@@ -501,7 +509,7 @@ const runs=cls=>{if(!track)return 0;const U=track.S.filter(s=>!s.dup);let r=0;U.
 function updateStats(){
   const st=$('#bstats'),served=towns.filter(t=>t.served).length;
   if(points.length<2)st.textContent=`${plural(points.length,'point')} placed. Add at least 2 to lay a line.`;
-  else st.textContent=`${fmt(trackLen(track))} m · ${plural(runs('b'),'bridge')} · ${plural(runs('t'),'tunnel')} · serves ${served} of 7 towns · worth ${fmt(paid)} coins · upkeep ${fmt(Math.round(paid/40))}/day`;
+  else st.textContent=`${fmt(trackLen(track))} m · ${plural(runs('b'),'bridge')} · ${plural(runs('t'),'tunnel')} · serves ${served} of 7 towns · worth ${fmt(paid)} coins · upkeep ${fmt(Math.round(paid/D.upDiv))}/day`;
   $('#undo').disabled=!undoStack.length;$('#del').disabled=sel<0;$('#clr').disabled=!points.length;
 }
 const pushUndo=()=>{const s=JSON.stringify(points);undoStack.push(s);if(undoStack.length>60)undoStack.shift();return s;};
@@ -610,14 +618,14 @@ function endGame(win){
   over=true;running=false;$('#play').textContent='Game over';$('#play').disabled=true;
   const alive=towns.filter(t=>t.alive).length;
   $('#endTitle').textContent=win?'The valley thrives':'The line has failed';
-  $('#endText').textContent=win?`You kept ${alive} of 7 towns alive through day ${WIN_DAY}, with ${plural(delivered,'delivery')} and ${fmt(money)} coins in the bank.`
+  $('#endText').textContent=win?`You kept ${alive} of 7 towns alive through day ${WIN_DAY} on ${D.name}, with ${plural(delivered,'delivery')} and ${fmt(money)} coins in the bank.`
     :`Only ${alive} towns are left on day ${Math.floor(clock/DAY)+1}; the valley needed ${KEEP}. Your trains made ${plural(delivered,'delivery')}.`;
   $('#end').hidden=false;
 }
 function tickGame(dt){
   clock+=dt;tickFaults(dt);if(over)return;
   for(const t of towns){if(!t.alive)continue;
-    t.supply-=dt*100/(5*DAY)*(thriving(t)?.5:1);t.stock=Math.min(6,t.stock+dt/12);
+    t.supply-=dt*100/(D.days*DAY)*(thriving(t)?.5:1);t.stock=Math.min(6,t.stock+dt/12);
     if(t.supply<=0){t.supply=0;t.alive=false;t.meshes.forEach(m=>m.material=m.material===windowMat?deadWin:deadMat);toast(`${t.name} has been abandoned.`,'warn');hudCache='';
       if(towns.filter(o=>o.alive).length<KEEP){endGame(false);return;}}
     else if(t.supply<25&&!t.warned){t.warned=true;toast(`${t.name} is running low: send ${t.needs.join(' or ')}.`,'warn');}
@@ -626,15 +634,14 @@ function tickGame(dt){
 }
 
 // ---------- maintenance ----------
-const UPKEEP_TRAIN=60;
-const upkeep=()=>trains.length*UPKEEP_TRAIN+Math.round(paid/40);
+const upkeep=()=>trains.length*D.upTrain+Math.round(paid/D.upDiv);
 let faults=[],lastDay=0;
 const signG=new THREE.Group();scene.add(signG);
 const signPost=new THREE.CylinderGeometry(.08,.08,2.2,5),signFace=new THREE.CylinderGeometry(1,1,.12,3);
 const signM=flat('#f0a020'),signSev=flat('#c83a2a'),postM=flat('#3a3a40');
 const nearTownName=(x,z)=>{let b=null,m=1e9;for(const t of towns){const d=(t.x-x)**2+(t.z-z)**2;if(d<m){m=d;b=t;}}return b.name;};
 const TRACK_KIND={g:'Worn rails',b:'Damaged bridge',t:'Tunnel rockfall'};
-const faultCost=f=>(f.kind==='train'?100:f.cls==='g'?75:150)*(f.stage?2:1);
+const faultCost=f=>(f.kind==='train'?D.rTrain:f.cls==='g'?D.rRail:D.rBig)*(f.stage?2:1);
 const faultTitle=f=>f.kind==='train'?(f.stage?`Train ${f.tr.k+1} broken down`:`Train ${f.tr.k+1}: engine fault`):(f.stage?'Line closed':TRACK_KIND[f.cls]);
 const faultSub=f=>f.kind==='train'?(f.stage?'Stopped on the line':'Running at half speed'):(f.stage?`${TRACK_KIND[f.cls]} near ${f.town}`:`Trains slow down · near ${f.town}`);
 function mkPopup(f){
@@ -667,7 +674,7 @@ function addTrackFault(){
 function addTrainFault(tr){const f={kind:'train',tr,stage:0,t0:clock};tr.fault=f;mkPopup(f);faults.push(f);toast(`Train ${tr.k+1} has an engine fault. Repair for ${fmt(faultCost(f))} coins.`,'warn');}
 function removeFault(f){
   faults=faults.filter(o=>o!==f);f.el.remove();if(f.sign)signG.remove(f.sign);
-  if(f.tr){f.tr.fault=null;f.tr.wear=0;f.tr.wearMax=DAY*(2.6+rnd()*2.8);}
+  if(f.tr){f.tr.fault=null;f.tr.wear=0;f.tr.wearMax=DAY*(2.6+rnd()*2.8)/D.faults;}
 }
 function repair(f){
   const c=faultCost(f);
@@ -681,10 +688,10 @@ function remapFaults(){
 function tickFaults(dt){
   const day=Math.floor(clock/DAY);
   if(day>lastDay){lastDay=day;const u=upkeep();money-=u;hudCache='';
-    toast(`Day ${day+1} upkeep: −${fmt(u)} coins (${plural(trains.length,'train')} ${fmt(trains.length*UPKEEP_TRAIN)}, track ${fmt(Math.round(paid/40))})`);}
+    toast(`Day ${day+1} upkeep: −${fmt(u)} coins (${plural(trains.length,'train')} ${fmt(trains.length*D.upTrain)}, track ${fmt(Math.round(paid/D.upDiv))})`);}
   if(track){
     for(const tr of trains)if(!tr.fault){tr.wear+=dt;if(tr.wear>tr.wearMax)addTrainFault(tr);}
-    if(faults.filter(f=>f.kind==='track').length<3&&rnd()<dt/DAY*trackLen(track)/1400)addTrackFault();
+    if(faults.filter(f=>f.kind==='track').length<3&&rnd()<dt/DAY*trackLen(track)/1400*D.faults)addTrackFault();
   }
   for(const f of faults)if(!f.stage&&clock-f.t0>(f.kind==='train'?1:1.5)*DAY){
     f.stage=1;refreshPopup(f);
@@ -702,9 +709,28 @@ function updatePopups(){
   }
 }
 
+// ---------- difficulty ----------
+function setDiff(k){
+  if(!DIFFS[k])k='medium';
+  D=DIFFS[k];diffKey=k;TRAIN_COST=D.train;money=D.start;paid=trackCost(track);
+  trains.forEach(tr=>tr.wearMax=DAY*(2.6+rnd()*2.8)/D.faults);
+  document.querySelectorAll('#diff button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===k));
+  $('#diffNote').textContent=D.note;
+  $('#rules').innerHTML=`<li>A town's meter empties in about ${D.days} days without supplies. Deliver either of its needs to refill it. A thriving town, one that got both needs in the last day, drains at half speed. At empty, the town is abandoned.</li>
+    <li>Keep <b>at least 5 towns</b> alive until <b>day 15</b> to win.</li>
+    <li>You start with ${fmt(D.start)} coins. Each delivery earns 100. Track costs ${D.g} coins a metre, bridges ${D.b}, tunnels ${D.t}. Moving or removing track refunds it.</li>
+    <li>More trains carry more cargo: ${fmt(D.train)} coins each, up to 4.</li>
+    <li>Upkeep is charged each morning: ${D.upTrain} coins per train plus a share of what your track cost. Trains and rails also wear out. A <b>Repair</b> popup appears over them (from ${D.rRail} coins); leave it and a train breaks down, or a stretch of line closes, and the bill doubles.</li>`;
+  $('#legend').innerHTML=`<span><i style="background:#ffffff;outline:1px solid #999"></i>Ground ${D.g}</span><span><i style="background:#3b8fd9"></i>Bridge ${D.b}</span><span><i style="background:#f08a24"></i>Tunnel ${D.t}</span>`;
+  hudCache='';updateStats();
+  try{localStorage.setItem('valley-line-diff',k);}catch(e){}
+}
+$('#diff').addEventListener('click',e=>{const k=e.target.dataset?.d;if(k&&!running&&clock===0)setDiff(k);});
+
 // ---------- start ----------
 track=computeTrack();paid=trackCost(track);
 trains.push(makeTrain(0));
+{let k='medium';try{k=localStorage.getItem('valley-line-diff')||k;}catch(e){}setDiff(k);}
 applyTrack();applyTime(1);updateHud();
 $('#load').hidden=true;
 
