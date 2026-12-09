@@ -10,6 +10,7 @@ A low-poly railway game in [Three.js](https://threejs.org/). Seven towns, one ra
 - Trains load goods that a town on the line needs and drop off what each town needs, automatically, as they pass.
 - A town's supply meter drains every day; at empty it is abandoned.
 - Deliveries earn 100 coins. Track costs 4 coins a metre, bridges 12, tunnels 20 (refunded when removed). Extra trains cost 1,600, up to 4.
+- **Maintenance:** each morning you pay upkeep (60 coins per train plus a share of your track's cost). Trains and rails wear out at random: a Repair popup appears over the train or the stretch of track. Ignore it and a train breaks down, or the line closes there until you pay a bigger repair bill.
 - Track over water or dips becomes a bridge; through tall hills, a tunnel with stone portals.
 
 Single file (`index.html`), no build step.

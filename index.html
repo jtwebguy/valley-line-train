@@ -51,6 +51,14 @@ input[type=range]{accent-color:var(--red);width:100px}
 .town.crit strong{color:var(--red)}
 .town.dead{opacity:.75}.town.dead strong{text-decoration:line-through;color:#6b6b6b}
 .town.unserved{outline:1px dashed #9a9a9a}
+.fix{position:absolute;left:0;top:0;pointer-events:auto;background:#fff6dc;border:2px solid #e09a1f;border-radius:10px;padding:6px 9px 7px;font-size:12.5px;line-height:1.25;display:grid;gap:2px;justify-items:start;box-shadow:0 2px 6px rgba(0,0,0,.25);white-space:nowrap;z-index:2}
+.fix.sev{border-color:#b8322a;background:#fff0ec}
+.fix .ft{font-weight:700;font-size:13px}
+.fix.sev .ft{color:#b8322a}
+.fix .fs{color:#4a5563}
+.fix button{height:30px;margin-top:4px;font-size:13px;padding:0 10px;background:#1b2430;border-color:#1b2430;color:#fff}
+.fix button:hover{background:#2c3a4d}
+.stats .up{color:#4a5563;font-weight:400}
 .town .nd[data-on=true]{text-decoration-color:#3a9a4f;text-decoration-thickness:2px}
 body.building .town{opacity:.45}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 3px 0 1px;vertical-align:baseline}
@@ -99,6 +107,7 @@ body.building .town{opacity:.45}
       <li>Keep <b>at least 5 towns</b> alive until <b>day 15</b> to win.</li>
       <li>Each delivery earns 100 coins. Track costs 4 coins a metre, bridges 12, tunnels 20. Moving or removing track refunds it.</li>
       <li>More trains carry more cargo: 1,600 coins each, up to 4.</li>
+      <li>Upkeep is charged each morning: 60 coins per train plus a share of what your track cost. Trains and rails also wear out. A <b>Repair</b> popup appears over them; leave it and a train breaks down, or a stretch of line closes.</li>
     </ul>
     <div class="row"><button class="primary" id="goStart">Start</button><button id="goPlan">Plan first (paused)</button></div>
   </div>
@@ -386,7 +395,7 @@ function makeTrain(k){
     addWheels(w,[-.9,.9]);cars.push(w);
   }
   cars.forEach(c=>scene.add(c));
-  return {cars,loco,lamp,cargo:[null,null,null,null],cargoM,u:0,last:-1,puffT:0};
+  return {k,cars,loco,lamp,cargo:[null,null,null,null],cargoM,u:0,last:-1,puffT:0,wear:0,wearMax:DAY*(1.3+rnd()*1.4),fault:null};
 }
 const setCargo=tr=>tr.cargo.forEach((g,i)=>{tr.cargoM[i].visible=!!g;if(g)tr.cargoM[i].material=goodMat[g];});
 const posAt=(u,out)=>{const p=track.curve.getPointAt(u),f=u*track.n,i=Math.floor(f)%track.n,j=(i+1)%track.n,k=f-Math.floor(f);return out.set(p.x,track.S[i].y+(track.S[j].y-track.S[i].y)*k+.05,p.z);};
@@ -457,9 +466,9 @@ function updateLabels(){
 let hudCache='';
 function updateHud(){
   const alive=towns.filter(t=>t.alive).length,day=Math.min(WIN_DAY,Math.floor(clock/DAY)+1);
-  const key=day+'|'+Math.round(money)+'|'+alive+'|'+trains.length+'|'+!!track;if(key===hudCache)return;hudCache=key;
+  const key=day+'|'+Math.round(money)+'|'+alive+'|'+trains.length+'|'+!!track+'|'+upkeep();if(key===hudCache)return;hudCache=key;
   $('#hDay').innerHTML=`Day <b>${day}</b> of ${WIN_DAY}`;
-  $('#hCoins').innerHTML=`<b>${fmt(money)}</b> coins`;
+  $('#hCoins').innerHTML=`<b${money<0?' style="color:#b8322a"':''}>${fmt(money)}</b> coins <span class="up">−${fmt(upkeep())}/day</span>`;
   $('#hTowns').innerHTML=`<b>${alive}</b> of 7 towns`;$('#hTowns').className=alive<=KEEP?'low':'';
   $('#buyTrain').disabled=trains.length>=4||!track;
   $('#buyTrain').textContent=trains.length>=4?'4 trains (max)':`Add train · ${fmt(TRAIN_COST)}`;
@@ -492,7 +501,7 @@ const runs=cls=>{if(!track)return 0;const U=track.S.filter(s=>!s.dup);let r=0;U.
 function updateStats(){
   const st=$('#bstats'),served=towns.filter(t=>t.served).length;
   if(points.length<2)st.textContent=`${plural(points.length,'point')} placed. Add at least 2 to lay a line.`;
-  else st.textContent=`${fmt(trackLen(track))} m · ${plural(runs('b'),'bridge')} · ${plural(runs('t'),'tunnel')} · serves ${served} of 7 towns · worth ${fmt(paid)} coins`;
+  else st.textContent=`${fmt(trackLen(track))} m · ${plural(runs('b'),'bridge')} · ${plural(runs('t'),'tunnel')} · serves ${served} of 7 towns · worth ${fmt(paid)} coins · upkeep ${fmt(Math.round(paid/40))}/day`;
   $('#undo').disabled=!undoStack.length;$('#del').disabled=sel<0;$('#clr').disabled=!points.length;
 }
 const pushUndo=()=>{const s=JSON.stringify(points);undoStack.push(s);if(undoStack.length>60)undoStack.shift();return s;};
@@ -510,7 +519,7 @@ function commit(prev){
     sel=-1;drawHandles();updatePreview(false);updateStats();
     toast(`Not enough coins: that change costs ${fmt(diff)}, you have ${fmt(money)}.`,'warn');return false;
   }
-  money-=diff;paid=nc;track=nt;
+  money-=diff;paid=nc;track=nt;remapFaults();
   if(diff>0)toast(`Track laid: −${fmt(diff)} coins`);else if(diff<0)toast(`Track lifted: +${fmt(-diff)} coins refunded`);
   applyTrack();return true;
 }
@@ -606,7 +615,7 @@ function endGame(win){
   $('#end').hidden=false;
 }
 function tickGame(dt){
-  clock+=dt;
+  clock+=dt;tickFaults(dt);if(over)return;
   for(const t of towns){if(!t.alive)continue;
     t.supply-=dt*100/(5*DAY)*(thriving(t)?.5:1);t.stock=Math.min(6,t.stock+dt/12);
     if(t.supply<=0){t.supply=0;t.alive=false;t.meshes.forEach(m=>m.material=m.material===windowMat?deadWin:deadMat);toast(`${t.name} has been abandoned.`,'warn');hudCache='';
@@ -614,6 +623,83 @@ function tickGame(dt){
     else if(t.supply<25&&!t.warned){t.warned=true;toast(`${t.name} is running low: send ${t.needs.join(' or ')}.`,'warn');}
     else if(t.supply>40)t.warned=false;}
   if(clock>=WIN_DAY*DAY)endGame(true);
+}
+
+// ---------- maintenance ----------
+const UPKEEP_TRAIN=60;
+const upkeep=()=>trains.length*UPKEEP_TRAIN+Math.round(paid/40);
+let faults=[],lastDay=0;
+const signG=new THREE.Group();scene.add(signG);
+const signPost=new THREE.CylinderGeometry(.08,.08,2.2,5),signFace=new THREE.CylinderGeometry(1,1,.12,3);
+const signM=flat('#f0a020'),signSev=flat('#c83a2a'),postM=flat('#3a3a40');
+const nearTownName=(x,z)=>{let b=null,m=1e9;for(const t of towns){const d=(t.x-x)**2+(t.z-z)**2;if(d<m){m=d;b=t;}}return b.name;};
+const TRACK_KIND={g:'Worn rails',b:'Damaged bridge',t:'Tunnel rockfall'};
+const faultCost=f=>(f.kind==='train'?200:f.cls==='g'?150:300)*(f.stage?2:1);
+const faultTitle=f=>f.kind==='train'?(f.stage?`Train ${f.tr.k+1} broken down`:`Train ${f.tr.k+1}: engine fault`):(f.stage?'Line closed':TRACK_KIND[f.cls]);
+const faultSub=f=>f.kind==='train'?(f.stage?'Stopped on the line':'Running at half speed'):(f.stage?`${TRACK_KIND[f.cls]} near ${f.town}`:`Trains slow down · near ${f.town}`);
+function mkPopup(f){
+  const el=document.createElement('div');el.className='fix';el.innerHTML='<span class="ft"></span><span class="fs"></span><button type="button"></button>';
+  el.querySelector('button').onclick=()=>repair(f);labelsEl.appendChild(el);
+  f.el=el;f.ft=el.querySelector('.ft');f.fs=el.querySelector('.fs');f.btn=el.querySelector('button');refreshPopup(f);
+}
+function refreshPopup(f){
+  f.el.classList.toggle('sev',!!f.stage);f.ft.textContent=faultTitle(f);f.fs.textContent=faultSub(f);f.btn.textContent=`Repair · ${fmt(faultCost(f))}`;
+  if(f.sign)f.sign.children[1].material=f.stage?signSev:signM;
+}
+function setSpan(f){
+  const n=track.n,S=track.S;f.set=new Set();
+  for(let i=0;i<n;i++){const k=S[i].dup?S[i].dup.i:i,d=Math.abs(k-f.c);if(Math.min(d,n-d)<=6)f.set.add(i);}
+  const s=S[f.c];f.x=s.x;f.z=s.z;f.y=s.y;f.cls=s.cls;f.town=nearTownName(s.x,s.z);
+  if(f.sign)signG.remove(f.sign);
+  const g=new THREE.Group(),post=new THREE.Mesh(signPost,postM),face=new THREE.Mesh(signFace,f.stage?signSev:signM);
+  post.position.y=1.1;face.rotation.x=-Math.PI/2;face.position.y=2.5;face.scale.set(.75,1,.75);g.add(post,face);
+  g.position.set(s.x+s.nx*2.3,s.y,s.z+s.nz*2.3);g.rotation.y=Math.atan2(s.tx,s.tz);g.traverse(o=>o.castShadow=true);signG.add(g);f.sign=g;
+}
+function addTrackFault(){
+  const S=track.S,n=track.n;
+  for(let tries=0;tries<40;tries++){
+    const i=Math.floor(rnd()*n),s=S[i];if(s.dup||track.townAt[i]>=0)continue;
+    if(faults.some(f=>f.kind==='track'&&(f.x-s.x)**2+(f.z-s.z)**2<900))continue;
+    const f={kind:'track',c:i,stage:0,t0:clock};setSpan(f);mkPopup(f);faults.push(f);
+    toast(`${TRACK_KIND[f.cls]} near ${f.town}. Repair for ${fmt(faultCost(f))} coins.`,'warn');return;
+  }
+}
+function addTrainFault(tr){const f={kind:'train',tr,stage:0,t0:clock};tr.fault=f;mkPopup(f);faults.push(f);toast(`Train ${tr.k+1} has an engine fault. Repair for ${fmt(faultCost(f))} coins.`,'warn');}
+function removeFault(f){
+  faults=faults.filter(o=>o!==f);f.el.remove();if(f.sign)signG.remove(f.sign);
+  if(f.tr){f.tr.fault=null;f.tr.wear=0;f.tr.wearMax=DAY*(1.3+rnd()*1.4);}
+}
+function repair(f){
+  const c=faultCost(f);
+  if(money<c){toast(`Repair costs ${fmt(c)} coins. You have ${fmt(money)}.`,'warn');return;}
+  money-=c;removeFault(f);hudCache='';
+  toast(`${f.kind==='train'?`Train ${f.tr.k+1}`:TRACK_KIND[f.cls]} repaired: −${fmt(c)} coins`);
+}
+function remapFaults(){
+  for(const f of faults.filter(f=>f.kind==='track')){const [d,b]=nearest(f.x,f.z);if(!b||d>3){removeFault(f);continue;}f.c=(b.dup||b).i;setSpan(f);}
+}
+function tickFaults(dt){
+  const day=Math.floor(clock/DAY);
+  if(day>lastDay){lastDay=day;const u=upkeep();money-=u;hudCache='';
+    toast(`Day ${day+1} upkeep: −${fmt(u)} coins (${plural(trains.length,'train')} ${fmt(trains.length*UPKEEP_TRAIN)}, track ${fmt(Math.round(paid/40))})`);}
+  if(track){
+    for(const tr of trains)if(!tr.fault){tr.wear+=dt;if(tr.wear>tr.wearMax)addTrainFault(tr);}
+    if(faults.filter(f=>f.kind==='track').length<3&&rnd()<dt/DAY*trackLen(track)/700)addTrackFault();
+  }
+  for(const f of faults)if(!f.stage&&clock-f.t0>(f.kind==='train'?1:1.5)*DAY){
+    f.stage=1;refreshPopup(f);
+    toast(f.kind==='train'?`Train ${f.tr.k+1} has broken down and stopped.`:`Line closed near ${f.town}: trains cannot pass.`,'warn');
+  }
+}
+const pp=new V3();
+function updatePopups(){
+  const W=innerWidth,H=innerHeight;
+  for(const f of faults){
+    if(f.kind==='train')pp.copy(f.tr.loco.position).setY(f.tr.loco.position.y+4);else pp.set(f.x,f.y+4.5,f.z);
+    pp.project(camera);
+    const vis=!!track&&pp.z<1&&Math.abs(pp.x)<1.05&&Math.abs(pp.y)<1.05;f.el.hidden=!vis;if(!vis)continue;
+    f.el.style.transform=`translate(${((pp.x+1)/2*W).toFixed(1)}px,${((1-pp.y)/2*H).toFixed(1)}px) translate(-50%,-100%)`;
+  }
 }
 
 // ---------- start ----------
@@ -627,13 +713,19 @@ function frame(now){
   const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;
   if(running&&!over)tickGame(dt);
   if(track){
-    const L=track.L,move=running&&!over?+spd.value*12*dt:0;
+    const L=track.L,n=track.n,move=running&&!over?+spd.value*12*dt:0;
     for(const tr of trains){
-      tr.u=((tr.u+move/L)%1+1)%1;
+      let mv=move;
+      if(tr.fault)mv*=tr.fault.stage?0:.5;
+      const hi=Math.floor(tr.u*n)%n;
+      for(const f of faults){if(f.kind!=='track')continue;
+        if(f.set.has(hi))mv*=.35;else if(f.stage)for(let a=1;a<=4;a++)if(f.set.has((hi+a)%n)){mv=0;break;}}
+      for(const o of trains)if(o!==tr){const d=((o.u-tr.u)%1+1)%1*L;if(d>.01&&d<18)mv=0;}
+      tr.u=((tr.u+mv/L)%1+1)%1;
       tr.cars.forEach((c,i)=>{const t=((tr.u-GAPS[i]/L)%1+1)%1;posAt(t,c.position);posAt((t+1.2/L)%1,tmp);c.lookAt(tmp);});
       const idx=Math.floor(tr.u*track.n)%track.n,tid=track.townAt[idx];
       if(tid!==tr.last){if(tid>=0&&running)exchange(tr,towns[tid]);tr.last=tid;}
-      tr.puffT+=dt*(move>0?2.2:.4);
+      tr.puffT+=dt*(mv>0?2.2:.4);
       if(track.S[idx].cls!=='t'&&tr.puffT>.16){tr.puffT=0;const m=puffs[puffI++%puffs.length];smokePos.set(0,2.75,1.25);tr.loco.localToWorld(smokePos);m.position.copy(smokePos);m.visible=true;m.userData.life=1;m.scale.setScalar(.5);m.rotation.set(rnd()*3,rnd()*3,0);}
     }
   }
@@ -644,7 +736,7 @@ function frame(now){
   else controls.update();
   if(building)for(const g of handles.children)g.scale.setScalar(Math.min(6,Math.max(1,camera.position.distanceTo(g.position)/70)));
   renderer.render(scene,camera);
-  updateLabels();updateHud();
+  updateLabels();updatePopups();updateHud();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
