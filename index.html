@@ -395,7 +395,7 @@ function makeTrain(k){
     addWheels(w,[-.9,.9]);cars.push(w);
   }
   cars.forEach(c=>scene.add(c));
-  return {k,cars,loco,lamp,cargo:[null,null,null,null],cargoM,u:0,last:-1,puffT:0,wear:0,wearMax:DAY*(1.3+rnd()*1.4),fault:null};
+  return {k,cars,loco,lamp,cargo:[null,null,null,null],cargoM,u:0,last:-1,puffT:0,wear:0,wearMax:DAY*(2.6+rnd()*2.8),fault:null};
 }
 const setCargo=tr=>tr.cargo.forEach((g,i)=>{tr.cargoM[i].visible=!!g;if(g)tr.cargoM[i].material=goodMat[g];});
 const posAt=(u,out)=>{const p=track.curve.getPointAt(u),f=u*track.n,i=Math.floor(f)%track.n,j=(i+1)%track.n,k=f-Math.floor(f);return out.set(p.x,track.S[i].y+(track.S[j].y-track.S[i].y)*k+.05,p.z);};
@@ -667,7 +667,7 @@ function addTrackFault(){
 function addTrainFault(tr){const f={kind:'train',tr,stage:0,t0:clock};tr.fault=f;mkPopup(f);faults.push(f);toast(`Train ${tr.k+1} has an engine fault. Repair for ${fmt(faultCost(f))} coins.`,'warn');}
 function removeFault(f){
   faults=faults.filter(o=>o!==f);f.el.remove();if(f.sign)signG.remove(f.sign);
-  if(f.tr){f.tr.fault=null;f.tr.wear=0;f.tr.wearMax=DAY*(1.3+rnd()*1.4);}
+  if(f.tr){f.tr.fault=null;f.tr.wear=0;f.tr.wearMax=DAY*(2.6+rnd()*2.8);}
 }
 function repair(f){
   const c=faultCost(f);
@@ -684,7 +684,7 @@ function tickFaults(dt){
     toast(`Day ${day+1} upkeep: −${fmt(u)} coins (${plural(trains.length,'train')} ${fmt(trains.length*UPKEEP_TRAIN)}, track ${fmt(Math.round(paid/40))})`);}
   if(track){
     for(const tr of trains)if(!tr.fault){tr.wear+=dt;if(tr.wear>tr.wearMax)addTrainFault(tr);}
-    if(faults.filter(f=>f.kind==='track').length<3&&rnd()<dt/DAY*trackLen(track)/700)addTrackFault();
+    if(faults.filter(f=>f.kind==='track').length<3&&rnd()<dt/DAY*trackLen(track)/1400)addTrackFault();
   }
   for(const f of faults)if(!f.stage&&clock-f.t0>(f.kind==='train'?1:1.5)*DAY){
     f.stage=1;refreshPopup(f);
