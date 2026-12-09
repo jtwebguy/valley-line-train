@@ -466,7 +466,7 @@ function makeTrain(k){
     w.add(mk(new THREE.BoxGeometry(1.45,.2,2.85),'#6b5038',0,.92,0));
     for(const x of[-.66,.66])w.add(mk(new THREE.BoxGeometry(.12,.65,2.85),'#7a5536',x,1.3,0));
     for(const z of[-1.37,1.37])w.add(mk(new THREE.BoxGeometry(1.45,.65,.12),'#7a5536',0,1.3,z));
-    const cm=mk(cargoG,goodMat.Grain,0,1.45,0);cm.visible=false;w.add(cm);cargoM.push(cm);
+    const cm=mk(cargoG,goodMat[GK[0]],0,1.45,0);cm.visible=false;w.add(cm);cargoM.push(cm);
     addWheels(w,[-.9,.9]);cars.push(w);
   }
   cars.forEach(c=>scene.add(c));
